@@ -1,9 +1,10 @@
-import { Kit, lerp, randomStream, TAU } from './Render.js';
+import { Kit, lerp, randomStream, solidMaterial, TAU } from './Render.js';
 import { lane, parcels } from './Valley.js';
 import { addLandscape } from './Landscape.js';
 import { addFields } from './Fields.js';
 import { build } from './Buildings.js';
 import { Rite } from './Rite.js';
+import { Scars } from './Scars.js';
 
 function roadFurniture(kit) {
   const wood = 0x71513a, wire = 0x201c1e;
@@ -68,15 +69,19 @@ function windpump(scene, material, kit, x, z) {
 export class World {
   constructor(scene, uniforms, material) {
     this.plots = parcels();
+    this.scars = new Scars();
+    uniforms.scars = { value: this.scars.texture };
     const trees = addFields(scene, uniforms, this.plots);
     addLandscape(scene, uniforms, this.plots, trees);
     for (const plot of this.plots) build(scene,material,plot);
     this.rite = new Rite(scene,uniforms,material);
     const kit = new Kit();
     roadFurniture(kit);
+    scene.add(kit.mesh(solidMaterial(uniforms,true)));
+    const masts = new Kit();
     this.pumps = [[-10.7,54],[35,-17],[-119,-45],[18,-83]].map(([x,z]) =>
-      windpump(scene, material, kit, x,z));
-    scene.add(kit.mesh(material));
+      windpump(scene, material, masts, x,z));
+    scene.add(masts.mesh(material));
   }
 
   update(dt) {

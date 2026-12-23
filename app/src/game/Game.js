@@ -87,6 +87,7 @@ export class Game {
     this.controls.center();
     this.jets.reset();
     this.debris.reset();
+    this.world.scars.reset();
     this.peers.clear();
     this.age=0;
     this.sent=0;
@@ -153,6 +154,7 @@ export class Game {
   damage(plot,stage,slot,silent) {
     const source=this.peers.get(slot) ?? this.sim.player;
     this.debris.hit(plot,stage,source,silent);
+    if (stage===2) this.world.scars.stamp(plot.x,plot.z,Math.max(plot.w,plot.d)+4,255);
     if (silent) return;
     if (slot===null) this.room?.damage(plot.id,stage);
     const d=Math.hypot(this.sim.player.x-plot.x,this.sim.player.z-plot.z);
@@ -185,8 +187,10 @@ export class Game {
     const steps=Math.ceil(dt*45);
     for (let i=0;i<steps;i++) this.sim.update(dt/steps,input);
     this.debris.update(dt,this.time);
+    if (this.age>=1.1 || this.settings.reduced) this.world.scars.trail(player);
     for (const remote of this.peers.values()) {
       for (const k of ['x','z','power']) remote[k]=damp(remote[k],remote.goal[k],14,dt);
+      this.world.scars.trail(remote);
     }
     if (this.room && this.time-this.sent>=.09) {
       this.room.sendPose(player);

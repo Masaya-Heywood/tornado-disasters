@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { atmosphere, randomStream, TAU } from './Render.js';
 import { lane, roadDistance } from './Valley.js';
+import { scarMap } from './Scars.js';
 
 function grove(plots) {
   const rand = randomStream(831);
@@ -23,7 +24,7 @@ function grove(plots) {
 function treeMesh(trees,uniforms) {
   const rand = randomStream(280);
   const geometry = new THREE.BufferGeometry();
-  const points = [], uv = [], indices = [];
+  const points = [], uv = [], indices = [], roots = [];
   for (const { x,z,h } of trees) {
     const oak = rand()<.68;
     const a = rand()*TAU;
@@ -32,17 +33,21 @@ function treeMesh(trees,uniforms) {
       const dx = Math.cos(angle)*width, dz = Math.sin(angle)*width;
       const i = points.length/3;
       points.push(x-dx,0,z-dz, x+dx,0,z+dz, x+dx,h,z+dz, x-dx,h,z-dz);
+      roots.push(x,z, x,z, x,z, x,z);
       const s = oak ? 0 : .5;
       uv.push(s,0,s+.5,0,s+.5,1,s,1);
       indices.push(i,i+1,i+2,i+2,i+3,i);
     }
   }
   geometry.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
+  geometry.setAttribute('root',new THREE.Float32BufferAttribute(roots,2));
   geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
   geometry.setIndex(indices);
   return new THREE.Mesh(geometry, new THREE.ShaderMaterial({
     uniforms, side: THREE.DoubleSide,
     vertexShader: /* glsl */ `
+      ${scarMap}
+      attribute vec2 root;
       uniform float time;
       uniform vec3 eye;
       varying vec2 st;
@@ -50,12 +55,13 @@ function treeMesh(trees,uniforms) {
       void main(){
         p=position;
         st=uv;
-        vec2 wind = eye.xy-p.xz;
+        vec2 wind = eye.xy-root;
         float stress = 1. - smoothstep(0.,24.,length(wind));
+        float fallen = smoothstep(.12,.55,scarAt(root));
         vec2 bend = wind * stress * .48;
         bend.x += .32*sin(time*2.+p.z*.73) - .5;
-        p.xz += bend * uv.y;
-        p.y *= 1.-stress*.45;
+        p.xz += mix(bend,vec2(-.73,.48)*p.y,fallen) * uv.y;
+        p.y *= (1.-stress*.45)*(1.-fallen*.92);
         gl_Position=projectionMatrix * viewMatrix * vec4(p,1.);
       }
     `,
@@ -106,18 +112,20 @@ function wheat(uniforms) {
     uniforms, side: THREE.DoubleSide,
     vertexShader: /* glsl */ `
       ${atmosphere}
+      ${scarMap}
       attribute float shade;
       varying vec3 tint;
       void main(){
         vec3 p=position;
         vec2 pull = eye.xy-p.xz;
         float stress = 1. - smoothstep(0.,eye.z+6.,length(pull));
+        float flatten = smoothstep(.08,.47,scarAt(p.xz));
         float gust = sin(p.z*.45+p.x*.71+time*1.55) + sin(.68*p.z+time*2.);
-        p.xz+=p.y*(pull*stress*.21 + vec2(-.15+.16*gust,.06));
-        p.y*=1.-stress*.85;
+        p.xz+=p.y*mix(pull*stress*.21 + vec2(-.15+.16*gust,.06),vec2(-.84,.23),flatten);
+        p.y*=(1.-stress*.85)*(1.-.96*flatten);
         vec3 hue=mix(vec3(.30,.28,.166),vec3(.66,.48,.21),.5+.5*sin(p.z*.49+p.x*.16));
         float sunlit = pow(max(0.,dot(normalize(p-cameraPosition),sun)),10.);
-        vec3 c = hue*shade*(.78+sunlit*.72+flash);
+        vec3 c = hue*shade*(.78+sunlit*.72+flash)*(1.-.81*flatten);
         tint=haze(c + ripple(p.xz)*vec3(1.,.48,.14),p);
         gl_Position=projectionMatrix * viewMatrix * vec4(p,1.);
       }

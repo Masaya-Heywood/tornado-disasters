@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import skyURL from '../art/firmament.webp';
 import noiseURL from '../art/weather.png';
 import forestURL from '../art/trees.webp';
+import { scarMap } from './Scars.js';
 export { randomStream } from './Valley.js';
 
 export const TAU = Math.PI * 2;
@@ -46,13 +47,20 @@ export const atmosphere = /* glsl */ `
   }
 `;
 
-export function solidMaterial(uniforms) {
+export function solidMaterial(uniforms, canFall = false) {
   return new THREE.ShaderMaterial({
     uniforms, vertexColors: true, side: THREE.DoubleSide,
+    defines: canFall ? { ROADSIDE: 1 } : {},
     vertexShader: /* glsl */ `
+      ${canFall ? scarMap : ''}
       varying vec3 tint, p, n;
       void main() {
         p = (modelMatrix * vec4(position, 1.)).xyz;
+        #ifdef ROADSIDE
+          float wind=smoothstep(.08,.52,scarAt(p.xz));
+          p.x-=p.y*wind*.86;
+          p.y*=1.-wind*.95;
+        #endif
         n = mat3(modelMatrix) * normal;
         tint = color;
         gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { atmosphere, randomStream, TAU } from './Render.js';
+import { scarMap } from './Scars.js';
 
 // A baked volume supplies the expensive multiple layers of cloud lighting.
 // Advect the canopy separately from the rain curtain and distant foothills.
@@ -105,6 +106,7 @@ function ground(uniforms, plots, trees) {
     `,
     fragmentShader: /* glsl */ `
       ${atmosphere}
+      ${scarMap}
       uniform sampler2D shade;
       varying vec3 p;
       void main() {
@@ -140,6 +142,14 @@ function ground(uniforms, plots, trees) {
         land = mix(land,field,smoothstep(2.84,3.48,edge));
         land *= (.51 + shadows*.49) * (1.13-hill*.35+flash*.79);
         land += vec3(.11,.054,.025)*backlight;
+        // Broken seams of molten glass follow the storm long after it moves on.
+        float track = scarAt(g);
+        float charred = smoothstep(.08,.53,track + track*(rough-.86)*.72);
+        vec3 glass = vec3(.043,.049,.081)*(.58 + n.r + .34*grain) + land*.12;
+        float fault = abs(f.g-.49 + (n.b-.53)*.56 + .14*(grain-.5));
+        float seam = exp(-fault*31.) * smoothstep(.46,.69,f.r+.19*n.g);
+        float pulse = .76 + .24*sin(time*1.8+g.y*.31+g.x*.18);
+        land = mix(land,glass + vec3(1.,.35,.054)*seam*pulse,charred);
         float scar = length(g-eye.xy);
         land *= .45+.55*smoothstep(0.,eye.z,scar);
         land += vec3(1.,.47,.15)*(ripple(g)+.58*exp(-scar*.33)*rough);
