@@ -1,100 +1,115 @@
-/**
- * Desktop: WASD / arrows (+ optional Shift boost).
- * Mobile: virtual thumbstick.
- * Exposes a normalized move vector in XZ and a boost flag.
- * Kept input-only so a future netcode layer can inject remote intent.
- */
+import { clamp } from './Render.js';
+
+const keys = new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight',
+  'ShiftLeft','ShiftRight','Space','KeyC','KeyH']);
+
 export class Controls {
-  constructor() {
-    this.moveX = 0;
-    this.moveZ = 0;
-    this.boost = false;
-
-    this.keys = new Set();
-    this._stick = { active: false, dx: 0, dy: 0, pointerId: null };
-
-    this.base = document.getElementById('joystick-base');
-    this.knob = document.getElementById('joystick-knob');
-    this.maxRadius = 40;
-
-    this._onKeyDown = (e) => {
+  constructor(canvas,actions) {
+    this.keys=new Set();
+    this.pointers=new Map();
+    this.knob=document.getElementById('knob');
+    this.enabled=false;
+    this.release();
+    this.center();
+    window.addEventListener('keydown',e=>{
+      if (e.ctrlKey || e.altKey || e.metaKey) return;
+      if (e.code==='Escape' && !e.repeat) return actions.back();
+      if (!this.enabled || !keys.has(e.code)) return;
+      e.preventDefault();
+      if (e.repeat) return;
       this.keys.add(e.code);
-      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
-        e.preventDefault();
+      if (e.code==='Space') actions.burst();
+      if (e.code==='KeyC') this.center();
+      if (e.code==='KeyH') actions.toggleHUD();
+    });
+    window.addEventListener('keyup',e=>this.keys.delete(e.code));
+    window.addEventListener('blur',()=>this.release());
+
+    canvas.addEventListener('pointerdown',e=>{
+      if (!this.enabled) return;
+      canvas.setPointerCapture(e.pointerId);
+      this.pointers.set(e.pointerId,e);
+    });
+    canvas.addEventListener('pointermove',e=>{
+      const last=this.pointers.get(e.pointerId);
+      if (!last) return;
+      this.pointers.set(e.pointerId,e);
+      if (this.pointers.size===2) {
+        const other=[...this.pointers.values()].find(t=>t!==e);
+        const dist=p=>Math.hypot(p.clientX-other.clientX,p.clientY-other.clientY);
+        this.zoom(dist(last)-dist(e));
+      } else {
+        this.yaw-=(e.clientX-last.clientX)*.006;
+        this.pitch=clamp(this.pitch+(e.clientY-last.clientY)*.004,.14,1.08);
       }
+    });
+    canvas.addEventListener('lostpointercapture',e=>this.pointers.delete(e.pointerId));
+    canvas.addEventListener('wheel',e=>{
+      if (!this.enabled) return;
+      this.zoom(e.deltaY*.27);
+      e.preventDefault();
+    },{passive:false});
+
+    const stick=document.getElementById('stick');
+    const move=e=>{
+      if (this.stickId!==e.pointerId) return;
+      const rect=stick.getBoundingClientRect();
+      const r=rect.width/2;
+      const x=e.clientX-rect.left-r, y=e.clientY-rect.top-r;
+      const length=Math.max(r*.72,Math.hypot(x,y));
+      this.stickX=x/length;
+      this.stickY=y/length;
+      this.knob.style.transform=`translate(${this.stickX*r*.68}px,${this.stickY*r*.68}px)`;
     };
-    this._onKeyUp = (e) => this.keys.delete(e.code);
-
-    window.addEventListener('keydown', this._onKeyDown, { passive: false });
-    window.addEventListener('keyup', this._onKeyUp);
-
-    if (this.base) {
-      this.base.addEventListener('pointerdown', (e) => this._stickStart(e));
-      this.base.addEventListener('pointermove', (e) => this._stickMove(e));
-      this.base.addEventListener('pointerup', (e) => this._stickEnd(e));
-      this.base.addEventListener('pointercancel', (e) => this._stickEnd(e));
-    }
+    stick.addEventListener('pointerdown',e=>{
+      if (!this.enabled || this.stickId!==null) return;
+      this.stickId=e.pointerId;
+      stick.setPointerCapture(e.pointerId);
+      move(e);
+    });
+    stick.addEventListener('pointermove',move);
+    stick.addEventListener('lostpointercapture',()=>this.resetStick());
+    const surge=document.getElementById('surge');
+    surge.addEventListener('pointerdown',e=>{
+      surge.setPointerCapture(e.pointerId);
+      this.surge=true;
+    });
+    surge.addEventListener('lostpointercapture',()=>this.surge=false);
+    document.getElementById('burst').addEventListener('click',actions.burst);
   }
 
-  _stickStart(e) {
-    this._stick.active = true;
-    this._stick.pointerId = e.pointerId;
-    this.base.setPointerCapture(e.pointerId);
-    this._stickMove(e);
+  center() {
+    this.pitch=.49;
+    this.yaw=0;
+    this.distance=55;
   }
 
-  _stickMove(e) {
-    if (!this._stick.active || e.pointerId !== this._stick.pointerId) return;
-    const rect = this.base.getBoundingClientRect();
-    const cx = rect.left + rect.width / 2;
-    const cy = rect.top + rect.height / 2;
-    let dx = e.clientX - cx;
-    let dy = e.clientY - cy;
-    const len = Math.hypot(dx, dy) || 1;
-    const clamped = Math.min(len, this.maxRadius);
-    dx = (dx / len) * clamped;
-    dy = (dy / len) * clamped;
-    this._stick.dx = dx / this.maxRadius;
-    this._stick.dy = dy / this.maxRadius;
-    this.knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+  zoom(delta) {
+    this.distance=clamp(this.distance+delta*.25,31,111);
   }
 
-  _stickEnd(e) {
-    if (e.pointerId !== this._stick.pointerId) return;
-    this._stick.active = false;
-    this._stick.pointerId = null;
-    this._stick.dx = 0;
-    this._stick.dy = 0;
-    this.knob.style.transform = 'translate(-50%, -50%)';
+  resetStick() {
+    this.stickId=null;
+    this.stickX=this.stickY=0;
+    this.knob.style.transform='';
   }
 
-  update() {
-    let x = 0;
-    let z = 0;
-
-    if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) z -= 1;
-    if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) z += 1;
-    if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) x -= 1;
-    if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) x += 1;
-
-    if (this._stick.active) {
-      x += this._stick.dx;
-      z += this._stick.dy;
-    }
-
-    const len = Math.hypot(x, z);
-    if (len > 1) {
-      x /= len;
-      z /= len;
-    }
-
-    this.moveX = x;
-    this.moveZ = z;
-    this.boost = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
+  release() {
+    this.pointers.clear();
+    this.keys.clear();
+    this.surge=false;
+    this.resetStick();
   }
 
-  dispose() {
-    window.removeEventListener('keydown', this._onKeyDown);
-    window.removeEventListener('keyup', this._onKeyUp);
+  read(yaw) {
+    const down=(a,b)=>Number(this.keys.has(a)||this.keys.has(b));
+    const x=this.stickX+down('KeyD','ArrowRight')-down('KeyA','ArrowLeft');
+    const z=this.stickY+down('KeyS','ArrowDown')-down('KeyW','ArrowUp');
+    const len=Math.max(1,Math.hypot(x,z));
+    return {
+      x:(x*Math.cos(yaw)+z*Math.sin(yaw))/len,
+      z:(z*Math.cos(yaw)-x*Math.sin(yaw))/len,
+      boost:Boolean(this.surge || down('ShiftLeft','ShiftRight')),
+    };
   }
 }

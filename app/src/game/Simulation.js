@@ -14,8 +14,12 @@ export class Simulation {
     this.reset();
   }
 
-  reset(slot = 0) {
+  spawn(slot) {
     this.player = { x: [0,-24,24,0][slot], z: [0,0,0,-26][slot], vx:0, vz:0, burst:0, power:42 };
+  }
+
+  reset(slot = 0) {
+    this.spawn(slot);
     this.destroyed = 0;
     this.wait = 0;
     this.wave = null;

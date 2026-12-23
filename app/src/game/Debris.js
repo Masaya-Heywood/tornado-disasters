@@ -1,170 +1,165 @@
 import * as THREE from 'three';
+import { atmosphere, clamp, lerp, smoothstep, TAU } from './Render.js';
+import { restore } from './Buildings.js';
 
-/** Pooled debris chunks sucked into the funnel after buildings break. */
-export class DebrisSystem {
-  constructor(scene, capacity = 220) {
-    this.scene = scene;
-    this.capacity = capacity;
-    this.dummy = new THREE.Object3D();
+const capacity = 620;
+const swatches = [0xbdb29a,0x6e4230,0xb67141,0x3e3431,0x736053,0x887977,0xcb9b62,0xa23c21];
+const unit = new THREE.Object3D();
+const tint = new THREE.Color();
 
-    const geo = new THREE.BoxGeometry(1, 1, 1);
-    const mat = new THREE.MeshStandardMaterial({
-      color: 0xc4a574,
-      roughness: 0.85,
-      metalness: 0.05,
-    });
-    this.mesh = new THREE.InstancedMesh(geo, mat, capacity);
-    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    this.mesh.castShadow = true;
-    this.mesh.frustumCulled = false;
+function splinters(frame) {
+  const mat = new THREE.ShaderMaterial({
+    uniforms:frame,
+    vertexShader: /* glsl */ `
+      ${atmosphere}
+      varying vec3 shade;
+      void main(){
+        vec4 p = instanceMatrix * vec4(position, 1.);
+        vec3 n = normalize(mat3(instanceMatrix)*normal);
+        float rim = max(0.,dot(n,sun));
+        vec3 c = instanceColor * (.4+.24*n.y + flash + rim*vec3(.91,.59,.35));
+        if(instanceColor.r>1.) c=instanceColor;
+        shade=haze(c,p.xyz);
+        gl_Position=projectionMatrix*viewMatrix*p;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      varying vec3 shade;
+      void main(){ gl_FragColor=vec4(shade,1.); }
+    `,
+  });
+  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(),mat,capacity);
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  mesh.setColorAt(0,tint);
+  mesh.frustumCulled = false;
+  mesh.count = 0;
+  return mesh;
+}
+
+function release(piece) {
+  const {position,source} = piece;
+  const a = Math.atan2(position.z-source.z,position.x-source.x);
+  const speed = 22+Math.random()*28;
+  piece.velocity = new THREE.Vector3(Math.cos(a)*speed,5+Math.random()*11,Math.sin(a)*speed);
+}
+
+// A short pull, a rising spiral, then a ballistic throw. Whole roof meshes
+// take the same route as loose pieces so silhouettes survive the tear-off.
+function fly(piece, dt) {
+  const {position,source,angle,speed,velocity,roof} = piece;
+  piece.age += dt;
+  const t = piece.age;
+  if (velocity) {
+    velocity.y -= 32*dt;
+    position.addScaledVector(velocity,dt);
+    return position.y > .06 && t < 7;
+  }
+  const pull = smoothstep(t,0,roof ? .95 : .7);
+  const a = angle + t*speed*pull;
+  const r = lerp(piece.dist,6 + 2.1*t,pull);
+  position.x = lerp(piece.x,source.x + Math.cos(a)*r,pull);
+  position.z = lerp(piece.z,source.z + Math.sin(a)*r,pull);
+  position.y += dt*piece.lift*(roof ? .26+.9*pull : 1);
+  if (t >= piece.life) release(piece);
+  return true;
+}
+
+export class Debris {
+  constructor(scene,plots,frame) {
+    this.plots=plots;
+    this.mesh=splinters(frame);
     scene.add(this.mesh);
-
-    this.colors = [
-      new THREE.Color(0xc4a574),
-      new THREE.Color(0x8b4513),
-      new THREE.Color(0xa09080),
-      new THREE.Color(0x6e7a88),
-      new THREE.Color(0xd8c8a8),
-      new THREE.Color(0x4a6a8a),
-    ];
-    this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3);
-
-    this.particles = Array.from({ length: capacity }, () => this._fresh());
-    this.active = 0;
-    this.scored = 0;
-    this._hideAll();
-  }
-
-  _fresh() {
-    return {
-      alive: false,
-      x: 0,
-      y: 0,
-      z: 0,
-      vx: 0,
-      vy: 0,
-      vz: 0,
-      rx: 0,
-      ry: 0,
-      rz: 0,
-      sx: 0.4,
-      sy: 0.3,
-      sz: 0.5,
-      age: 0,
-      life: 4,
-      orbit: 0,
-    };
-  }
-
-  _hideAll() {
-    this.dummy.scale.set(0, 0, 0);
-    this.dummy.updateMatrix();
-    for (let i = 0; i < this.capacity; i++) {
-      this.mesh.setMatrixAt(i, this.dummy.matrix);
-    }
-    this.mesh.instanceMatrix.needsUpdate = true;
-  }
-
-  spawnBurst(origin, count, colorIndex = 0) {
-    const color = this.colors[colorIndex % this.colors.length];
-    for (let n = 0; n < count; n++) {
-      let p = this.particles.find((q) => !q.alive);
-      if (!p) {
-        // Steal oldest
-        p = this.particles[0];
-        for (let i = 1; i < this.particles.length; i++) {
-          if (this.particles[i].age > p.age) p = this.particles[i];
-        }
-      }
-      p.alive = true;
-      p.x = origin.x + (Math.random() - 0.5) * 3;
-      p.y = origin.y + Math.random() * 2.5;
-      p.z = origin.z + (Math.random() - 0.5) * 3;
-      p.vx = (Math.random() - 0.5) * 8;
-      p.vy = 4 + Math.random() * 8;
-      p.vz = (Math.random() - 0.5) * 8;
-      p.rx = Math.random() * Math.PI;
-      p.ry = Math.random() * Math.PI;
-      p.rz = Math.random() * Math.PI;
-      p.sx = 0.25 + Math.random() * 0.7;
-      p.sy = 0.15 + Math.random() * 0.45;
-      p.sz = 0.25 + Math.random() * 0.7;
-      p.age = 0;
-      p.life = 3.5 + Math.random() * 2.5;
-      p.orbit = Math.random() * Math.PI * 2;
-
-      const idx = this.particles.indexOf(p);
-      this.mesh.setColorAt(idx, color);
-    }
-    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
-  }
-
-  update(dt, tornado) {
-    this.active = 0;
-    const tx = tornado.position.x;
-    const tz = tornado.position.z;
-    const radius = tornado.radius;
-
-    for (let i = 0; i < this.capacity; i++) {
-      const p = this.particles[i];
-      if (!p.alive) {
-        this.dummy.scale.set(0, 0, 0);
-        this.dummy.position.set(0, -10, 0);
-        this.dummy.updateMatrix();
-        this.mesh.setMatrixAt(i, this.dummy.matrix);
-        continue;
-      }
-
-      p.age += dt;
-      const dx = tx - p.x;
-      const dz = tz - p.z;
-      const dist = Math.hypot(dx, dz) + 0.001;
-
-      // Vortex pull: inward + tangential swirl + lift.
-      const pull = (18 + radius * 2.2) / dist;
-      const swirl = (10 + radius * 1.4) / Math.max(dist, 1);
-      p.orbit += swirl * dt;
-      const nx = dx / dist;
-      const nz = dz / dist;
-      p.vx += nx * pull * dt * 6;
-      p.vz += nz * pull * dt * 6;
-      p.vx += -nz * swirl * dt * 8;
-      p.vz += nx * swirl * dt * 8;
-      p.vy += (8 + radius * 0.6) * dt;
-      p.vy *= 0.99;
-
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-      p.z += p.vz * dt;
-      p.rx += dt * 4;
-      p.ry += dt * 5;
-
-      // Consumed when high in the funnel near center.
-      if (dist < radius * 0.45 && p.y > tornado.height * 0.35) {
-        p.alive = false;
-        this.scored += 1;
-        continue;
-      }
-      if (p.age > p.life || p.y > tornado.height * 1.2) {
-        p.alive = false;
-        this.scored += 1;
-        continue;
-      }
-
-      this.active += 1;
-      this.dummy.position.set(p.x, p.y, p.z);
-      this.dummy.rotation.set(p.rx, p.ry, p.rz);
-      this.dummy.scale.set(p.sx, p.sy, p.sz);
-      this.dummy.updateMatrix();
-      this.mesh.setMatrixAt(i, this.dummy.matrix);
-    }
-    this.mesh.instanceMatrix.needsUpdate = true;
+    this.parts=[];
+    this.reset();
   }
 
   reset() {
-    for (const p of this.particles) p.alive = false;
-    this.scored = 0;
-    this.active = 0;
-    this._hideAll();
+    this.mesh.count = this.parts.length = 0;
+    for (const plot of this.plots) {
+      plot.flying=null;
+      plot.fall=0;
+      restore(plot);
+    }
+  }
+
+  eject(source) {
+    for (const part of this.parts) if (part.source === source && !part.velocity) release(part);
+    for (const b of this.plots) if (b.flying?.source === source && !b.flying.velocity) release(b.flying);
+  }
+
+  hit(plot, stage, source, silent) {
+    const {x,z,w,h,d,roof} = plot;
+    if (silent) {
+      roof.visible=false;
+      plot.body.visible=stage!==2;
+      plot.ruins.visible=stage===2;
+      plot.fall=1;
+      return;
+    }
+    const common = {
+      x,z,source,age:0,dist:Math.hypot(x-source.x,z-source.z),
+      angle:Math.atan2(z-source.z,x-source.x),
+    };
+    if (stage===1) {
+      plot.flying={...common,roof:true,position:roof.position,speed:1.96,lift:7.9,life:2.82};
+    } else {
+      plot.fall=0;
+      plot.ruins.visible=true;
+    }
+    const count = stage===1 ? 16 : 46;
+    this.parts.splice(0, Math.max(0,this.parts.length+count-capacity));
+    for (let i=0;i<count;i++) {
+      const spark=i%4===0;
+      const size = spark ? .067 : .16+Math.random()*.36;
+      this.parts.push({
+        ...common,
+        position:new THREE.Vector3(x+(Math.random()-.5)*w,stage===1?h:Math.random()*h,z+(Math.random()-.5)*d),
+        speed:1.2+Math.random()*2.6, lift:4+Math.random()*9, life:1.42+Math.random()*2.4,
+        color:spark ? null : swatches[i%swatches.length],
+        scale:new THREE.Vector3(size*(2+Math.random()*4),size,size*(.5+Math.random()*2)),
+      });
+    }
+  }
+
+  update(dt,t) {
+    for (const b of this.plots) {
+      if (b.flying) {
+        if (fly(b.flying,dt)) {
+          b.roof.rotation.x += dt*1.57;
+          b.roof.rotation.z -= dt*1.36;
+          b.roof.rotation.y += dt*1.9;
+        } else {
+          b.flying=null;
+          b.roof.visible=false;
+        }
+      }
+      if (b.stage===2 && b.fall<1) {
+        b.fall=clamp(b.fall+dt*2.7,0,1);
+        b.body.scale.y=1-b.fall*b.fall;
+        b.body.rotation.z=.17*b.fall;
+        b.body.visible=b.fall<1;
+        b.ruins.scale.y=b.fall*(1+.48*Math.sin(b.fall*Math.PI));
+      } else if (!b.stage) {
+        b.roof.rotation.z=b.strain*(.39+Math.sin(t*36)*.083);
+        b.roof.position.y=b.h+b.strain*1.54;
+        b.body.rotation.z=b.strain*Math.sin(t*54)*.08;
+      }
+    }
+    let n=0;
+    for (const p of this.parts) {
+      if (!fly(p,dt)) continue;
+      this.parts[n]=p;
+      unit.position.copy(p.position);
+      unit.rotation.set(p.age*5,p.speed*t,p.lift*t);
+      unit.scale.copy(p.scale);
+      unit.updateMatrix();
+      this.mesh.setMatrixAt(n,unit.matrix);
+      if (p.color) tint.setHex(p.color,THREE.LinearSRGBColorSpace);
+      else tint.setRGB(1.6,.52,.094);
+      this.mesh.setColorAt(n,tint);
+      n++;
+    }
+    this.parts.length=this.mesh.count=n;
+    if (n) this.mesh.instanceMatrix.needsUpdate=this.mesh.instanceColor.needsUpdate=true;
   }
 }
