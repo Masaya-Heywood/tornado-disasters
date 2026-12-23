@@ -27,6 +27,8 @@ void main() {
   float r = abs(x + field * .18) + .4*field;
   float density = 1. - smoothstep(.28,.78,r);
   float fade = mix(.72,1.,core) * (1. - smoothstep(.83,1.,h));
+  // From above the cloud deck, look through the aperture into the funnel.
+  fade *= 1. - core * smoothstep(40.,67.,cameraPosition.y) * smoothstep(.47,.79,h);
   fade *= smoothstep(0.,.12 + .51*(1.-rise),h + rise*.1);
   float close = 1. - smoothstep(28.,77.,depth);
   float alpha = clamp(density * 1.51,0.,1.) * fade;

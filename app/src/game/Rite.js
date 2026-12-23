@@ -141,6 +141,55 @@ function seal(uniforms, size, sky) {
   return mesh;
 }
 
+// A moving wall cloud between the distant sky and the seal. Its low lip
+// catches the sun while the inner edge curls upwards into the opening.
+function wallCloud(uniforms) {
+  const cloud=new THREE.Mesh(new THREE.RingGeometry(.1,64,112,36),new THREE.ShaderMaterial({
+    uniforms, transparent:true, depthWrite:false, side:THREE.DoubleSide, forceSinglePass:true,
+    vertexShader: /* glsl */ `
+      uniform sampler2D weather;
+      uniform float time;
+      varying vec2 plane;
+      void main(){
+        plane=position.xy;
+        float r=length(plane);
+        float fold=texture2D(weather,plane*.009+time*.007).g;
+        float lip=46.+(fold-.5)*5.+.9*cos(.86*r+fold*5.);
+        float h=lip+13.*smoothstep(26.,64.,r)+9.*(1.-smoothstep(0.,22.,r));
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(plane.x,h,plane.y,1.);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D weather;
+      uniform float time, flash;
+      varying vec2 plane;
+      void main(){
+        float r=length(plane);
+        float turn=.05*r-.076*time;
+        vec2 flow=mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*plane*.009;
+        vec3 billow=texture2D(weather,flow).rgb-.5;
+        vec2 q=flow*2.32+.065*billow.rg;
+        vec3 scud=texture2D(weather,q+vec2(0.,.016)*time).rgb-.5;
+        float grit=texture2D(weather,q*3.7-.042*time).b-.5;
+        float roll=sin(r*.84+billow.g*4.6+scud.b*1.6-time*.45);
+        float vapor=.54*billow.r+.38*scud.g+.16*grit+.09*roll;
+        float edge=smoothstep(29.,62.,r-13.*vapor);
+        float rim=smoothstep(.19,.86,.46-vapor)*(.29+.71*edge);
+        vec3 sun=mix(vec3(.29,.53,.67),vec3(1.,.53,.22),smoothstep(-9.,37.,plane.x));
+        vec3 c=vec3(.037,.058,.089)+sun*rim+flash*.54;
+        c+=vec3(.86,.36,.1)*exp(-abs(r-23.+5.*vapor)*.28)*(.29+.15*roll);
+        float density=clamp(.85+.55*vapor-edge,0.,1.);
+        // Preserve the view of the terrain when the camera looks down through the eye.
+        density*=1.-smoothstep(32.,61.,cameraPosition.y);
+        gl_FragColor=vec4(c,density);
+      }
+    `,
+  }));
+  cloud.frustumCulled=false;
+  cloud.renderOrder=1;
+  return cloud;
+}
+
 export class Rite {
   constructor(scene, uniforms, material) {
     this.procession = new THREE.Group();
@@ -167,11 +216,13 @@ export class Rite {
     this.crown=seal(uniforms,63,true);
     this.crown.position.y=44;
     this.crown.renderOrder=3;
-    scene.add(this.procession,this.circle,this.crown);
+    this.cloud=wallCloud(uniforms);
+    scene.add(this.procession,this.circle,this.crown,this.cloud);
   }
 
   update(t,x,z,intro) {
     this.procession.visible=intro;
+    this.cloud.position.set(x,0,z);
     this.crown.position.set(x,44,z);
     this.crown.rotation.y=t*.046;
     this.circle.rotation.y=-t*.092;
