@@ -1,51 +1,39 @@
-# Tornado Disasters
+# Heralds — The Second Garden
 
-Multiplayer-ready browser game where you **are** the tornado. Built with [Three.js](https://threejs.org/).
+[Play the Tornado Disasters prototype on GitHub Pages](https://masaya-heywood.github.io/tornado-disasters/) · v0.2 · Three.js / WebGL 2
 
-**Play:** [https://masaya-heywood.github.io/tornado-disasters/](https://masaya-heywood.github.io/tornado-disasters/)
+A procession in the wheat fields summons a storm. You are that storm. Peel the roofs off barns, hold the funnel over their exposed rafters to bring down the walls, and leave a trail of black glass. Each building you reclaim grows your storm. There are 100 in the valley.
 
-## Prototype (v0.1)
+## Play
 
-Single-player for now — architecture keeps tornado state (`x, z, radius, power`) and building IDs separate from local debris visuals so multiplayer can be added later without syncing every plank.
+Choose **Play solo** for an immediate touchdown. Try **Rupture** at the first crossroads: it flings debris out of orbit and sends a shockwave through the nearest buildings. It recharges in six seconds. Dodge the seeding jet’s pale trail or your storm will briefly lose speed and the ability to cast Rupture.
 
-### Controls
-
-| Platform | Steer | Boost |
+| Action | Keyboard and mouse | Touch |
 | --- | --- | --- |
-| Desktop | WASD / arrow keys | Shift |
-| Mobile | Virtual thumbstick | — |
+| Steer | WASD or arrow keys | Drag the stick |
+| Surge | Hold Shift | Hold Surge |
+| Rupture | Space | Tap Rupture |
+| Orbit / zoom | Drag / scroll | Drag / pinch |
+| Menu | Esc | Tap pause |
 
-### Power theme: **Updraft Cells**
+Press **C** to recenter the camera and **H** to hide or restore the HUD. Settings includes graphics presets, volume, and reduced flashes and camera shake. The game honors the browser’s reduced-motion preference on first launch.
 
-Tornadoes are fed by **warm, moist unstable air** rising in supercell updrafts — not by wreckage. Glowing cyan **Updraft Cells** are collectible pockets of that energy. Destroying buildings *costs* power (ripping structures takes work), idle/movement drains power, and **cloud-seeder jets** spray your funnel to starve it. You must hunt updrafts to stay alive and grow.
+### Play with friends
 
-### Features
+Choose **Multiplayer → Host a room**. Click the six-character code to copy an invite link, or send the code to up to three friends. They can open the link and press **Join**, or enter the code in Multiplayer. Keep the host tab open. The room stays live in the menu; only the host can reset the valley.
 
-- Procedural multi-shell funnel + dust skirt over a stormy farm/town map
-- Destructible houses, barns, and silos with debris pulled into the vortex
-- Power meter, EF-scale size feedback, lose/restart when power hits zero
-- Cloud-seeder jet enemies
-- Mobile + desktop web
+PeerJS is loaded only for multiplayer. The host relays storm positions, bursts and building damage over WebRTC. Late joiners see the current state of each structure. Debris, tracks, sound and jet passes are simulated locally. Rooms are for trusted friends: peers can see one another’s IP addresses. Some networks block peer connections.
 
-## Develop
+## Develop and publish
 
-```bash
-npm install
-npm run dev
-```
-
-## Build for GitHub Pages
-
-Pages serves from the **main branch root**. `npm run build` compiles with relative asset paths (`base: './'`) and syncs `dist/` into the repo root (`index.html` + `assets/`).
+Use Node.js 22.12+ and a browser with hardware acceleration. Edit `app/`, not the generated files at the repository root.
 
 ```bash
-npm install
-npm run build
+npm ci
+npm run dev     # Vite development server
+npm test        # simulation, terrain scars and room synchronization
+npm run build   # bundle the client and sync the GitHub Pages files
+npm run preview # serve the production build locally
 ```
 
-## Suggested next steps
-
-- Friend-code lobbies (PartyKit / Colyseus) syncing tornado state + building destruction events only
-- Staged fracture kits and pooled Rapier bodies for heavier destruction
-- Audio (wind roar, wood crack, jet pass)
-- Lightning-linked bloom and optional WebGPU debris compute
+GitHub Pages serves `main` at `/`. The build uses relative asset paths so it also works at `/tornado-disasters/`. `scripts/sync-pages.js` replaces the root `index.html` and `assets/` with the contents of `dist/`, including library and font licenses. Keep those files together with `.nojekyll` when publishing.
