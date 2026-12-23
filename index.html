@@ -2,50 +2,163 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
-    />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="mobile-web-app-capable" content="yes" />
-    <title>Tornado Disasters</title>
-    <script type="module" crossorigin src="./assets/index-B0AijWLQ.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-DRCN8_6R.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#090d12" />
+    <meta name="description" content="Become a branching cosmic storm. Tear through a rural valley solo or with up to three friends in this Three.js destruction sandbox." />
+    <title>Heralds — The Second Garden</title>
+    <link rel="icon" type="image/svg+xml" href="./assets/mark-JDculm1M.svg" />
+    <script type="module" crossorigin src="./assets/index-D-jYn1XH.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/three-CtA2SAil.js">
+    <link rel="stylesheet" crossorigin href="./assets/index-BnYjGO3z.css">
   </head>
   <body>
-    <div id="ui">
-      <div id="hud">
-        <div class="brand">TORNADO DISASTERS</div>
-        <div id="power-wrap">
-          <div class="label">POWER</div>
-          <div id="power-bar"><div id="power-fill"></div></div>
-          <div id="power-text">100%</div>
-        </div>
-        <div id="stats">
-          <span id="size-label">EF0</span>
-          <span id="score-label">Debris 0</span>
-        </div>
-      </div>
-
-      <div id="hint" class="panel">
-        <p><strong>You are the tornado.</strong> Collect glowing <em>Updraft Cells</em> (warm moist air) to stay alive. Destruction costs power — cloud-seeder jets will try to starve you.</p>
-        <p class="controls-hint desktop-only">WASD / arrows to steer · Shift for a boost</p>
-        <p class="controls-hint mobile-only">Drag the stick to steer</p>
-      </div>
-
-      <div id="gameover" class="panel hidden">
-        <h1>Funnel Collapsed</h1>
-        <p id="final-score">You swept up 0 debris.</p>
-        <button id="restart-btn" type="button">Reform Tornado</button>
-      </div>
+    <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <defs>
+        <path id="rays" d="M80 12V24" />
+        <g id="quarter" stroke="#d09d57" stroke-width="1">
+          <use href="#rays"/><use href="#rays" transform="rotate(10 80 68)"/>
+          <use href="#rays" transform="rotate(20 80 68)"/><use href="#rays" transform="rotate(30 80 68)"/>
+          <use href="#rays" transform="rotate(40 80 68)"/><use href="#rays" transform="rotate(50 80 68)"/>
+          <use href="#rays" transform="rotate(60 80 68)"/><use href="#rays" transform="rotate(70 80 68)"/>
+          <use href="#rays" transform="rotate(80 80 68)"/>
+        </g>
+        <symbol id="crest" viewBox="0 0 160 143">
+          <g fill="none" stroke="#f3c784" stroke-width="1.6">
+            <use href="#quarter"/><use href="#quarter" transform="rotate(90 80 68)"/>
+            <use href="#quarter" transform="rotate(180 80 68)"/><use href="#quarter" transform="rotate(270 80 68)"/>
+            <circle cx="80" cy="68" r="46" stroke-width="1"/>
+            <circle cx="80" cy="68" r="42"/>
+            <path d="M80 4V139M13 68H147M80 11L126 68L80 123L34 68Z" stroke-width="1"/>
+            <path d="M30 42L80 131L130 42H30ZM50 82L80 25L110 82Z" stroke-width="2"/>
+            <path d="M47 68Q80 35 113 68Q80 101 47 68Z" stroke-width="2.5" fill="#101017"/>
+            <circle cx="80" cy="68" r="13" />
+          </g>
+          <path fill="#ffe1a1" d="M80 52L85 68L80 84L75 68ZM8 68L20 65V71ZM152 68L140 65V71ZM80 0L83 11L80 16L77 11ZM80 143L76 129L80 125L84 129Z"/>
+        </symbol>
+        <symbol id="play" viewBox="0 0 24 24"><path d="M6 3 21 12 6 21Z" stroke-width="1.4" fill="currentColor"/></symbol>
+        <symbol id="people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-2c0-5.6 14-5.6 14 0v2M16 5a3.4 3.4 0 0 1 0 6.5M18 14c2.8.6 4 2 4 4v2"/></symbol>
+        <symbol id="gear" viewBox="0 0 24 24"><path d="m10 2-.6 2.5-2 .95-2.25-1.1-2.2 3.8 2 1.65v4.4l-2 1.65 2.2 3.8 2.25-1.1 2 .95L10 22h4l.6-2.5 2-.95 2.25 1.1 2.2-3.8-2-1.65V9.8l2-1.65-2.2-3.8-2.25 1.1-2-.95L14 2z"/><circle cx="12" cy="12" r="3.5"/></symbol>
+        <symbol id="book" viewBox="0 0 24 24"><path d="M12 6C9 4 5 4 2 4v15c4-.5 8 0 10 1.6 2-1.6 6-2.1 10-1.6V4c-3 0-7 0-10 2Zm0 0v14"/></symbol>
+        <symbol id="volume" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9zM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/></symbol>
+        <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9zM16 9l6 6m-6 0 6-6"/></symbol>
+        <symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"/></symbol>
+        <symbol id="shrink" viewBox="0 0 24 24"><path d="M3 9h6V3M15 3v6h6M21 15h-6v6M9 21v-6H3"/></symbol>
+        <symbol id="eye" viewBox="0 0 24 24"><path d="M1 12Q12-3 23 12Q12 27 1 12Z"/><circle cx="12" cy="12" r="3.9"/></symbol>
+        <symbol id="cross" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+        <symbol id="bars" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3"/></symbol>
+        <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="1"/><path d="M15 5V3H3v13h2"/></symbol>
+        <symbol id="wave" viewBox="0 0 24 24"><path d="M12 1 14 9 21 5 17 12 23 14 15 15 12 23 10 15 2 18 7 12 1 9 9 9Z"/></symbol>
+        <symbol id="rush" viewBox="0 0 24 24"><path d="m2 15 10-10 10 10M5 20l7-7 7 7" stroke-width="2.1"/></symbol>
+      </defs>
+    </svg>
+    <canvas id="game" aria-label="Heralds: a three-dimensional storm over farmland"></canvas>
+    <div id="loading" role="status">
+      <svg aria-hidden="true"><use href="#crest"/></svg>
+      <span id="load-label">Gathering the storm</span>
+      <noscript>This game requires JavaScript and WebGL 2.</noscript>
     </div>
 
-    <div id="joystick" aria-hidden="true">
-      <div id="joystick-base">
-        <div id="joystick-knob"></div>
+    <main id="home" hidden>
+      <div class="menu">
+        <svg class="crest" aria-hidden="true"><use href="#crest"/></svg>
+        <h1>Heralds</h1>
+        <div class="subtitle"><i></i>The Second Garden<i></i></div>
+        <nav aria-label="Play">
+          <button id="solo" class="action primary"><svg><use href="#play"/></svg>Play solo</button>
+          <button id="multi" class="action"><svg><use href="#people"/></svg>Multiplayer</button>
+        </nav>
+        <div class="utilities">
+          <button data-panel="guide"><svg><use href="#book"/></svg>How to play</button>
+          <i></i>
+          <button data-panel="settings"><svg><use href="#gear"/></svg>Settings</button>
+        </div>
       </div>
+      <div class="top-tools">
+        <button id="sound" class="tool" aria-label="Mute sound"><svg><use href="#volume"/></svg></button>
+        <button id="fullscreen" class="tool" aria-label="Enter fullscreen"><svg><use href="#expand"/></svg></button>
+      </div>
+      <small class="version">Prototype <i></i> v0.2</small>
+      <button id="view"><svg><use href="#eye"/></svg>View scene</button>
+    </main>
+    <button id="return" class="tool" hidden aria-label="Return to menu"><svg><use href="#cross"/></svg></button>
+
+    <div id="hud" hidden>
+      <div class="energy">
+        <svg><use href="#crest"/></svg>
+        <div><div class="readout">Essence <span id="power"></span></div><div class="meter"><i id="fill"></i></div></div>
+      </div>
+      <button class="invite" data-copy hidden title="Copy invite link">
+        <svg><use href="#people"/></svg><span class="players"></span>
+        <b class="code"></b><svg><use href="#copy"/></svg>
+      </button>
+      <div class="tally">
+        <div><span class="readout">Reclaimed</span><strong id="score">0</strong> / <span id="total"></span></div>
+        <button id="pause" class="tool" aria-label="Pause menu"><svg><use href="#bars"/></svg></button>
+      </div>
+      <div id="warning" role="status"></div>
+      <canvas id="map" width="328" height="328" aria-label="Map of standing buildings and storms"></canvas>
+      <div id="keys">
+        <span><kbd>WASD</kbd>Move</span><span><kbd>Shift</kbd>Surge</span>
+        <span><kbd>Space</kbd><b id="ability">Rupture</b></span><span><kbd>Drag</kbd>Look</span>
+      </div>
+      <div id="stick"><div id="knob"></div></div>
+      <button id="surge" class="touch"><svg><use href="#rush"/></svg>Surge</button>
+      <button id="burst" class="touch"><svg><use href="#wave"/></svg><span id="burst-text">Rupture</span></button>
     </div>
 
-    <canvas id="game"></canvas>
+    <dialog id="panel" aria-labelledby="heading">
+      <button id="close" class="tool" aria-label="Close"><svg><use href="#cross"/></svg></button>
+      <svg class="crest" aria-hidden="true"><use href="#crest"/></svg>
+      <h2 id="heading"></h2>
+      <section id="rooms" hidden>
+        <p>Invite up to three friends to reshape the same valley. The host must stay in the game.</p>
+        <button class="action primary" id="host">Host a room</button>
+        <div class="subtitle"><i></i>Or join<i></i></div>
+        <form id="join">
+          <input id="friend-code" aria-label="Room code" required placeholder="Room code" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="6" minlength="6" pattern="[a-zA-Z0-9]{6}" />
+          <button class="action" type="submit">Join</button>
+        </form>
+        <div id="network" role="status"></div>
+        <small>Peer-to-peer rooms use PeerJS. Only connect with people you trust, as peers may see your IP address.</small>
+      </section>
+      <section id="pause-panel" hidden>
+        <p id="live-note">Your shared valley stays live.</p>
+        <button class="invite" data-copy title="Copy invite link"><svg><use href="#people"/></svg><span class="players"></span> <b class="code"></b><svg><use href="#copy"/></svg></button>
+        <button class="action primary" id="resume">Resume</button>
+        <button class="action" id="restart">Reset valley</button>
+        <button class="action" id="quit">Main menu</button>
+        <div class="utilities">
+          <button data-panel="guide"><svg><use href="#book"/></svg>How to play</button><i></i>
+          <button data-panel="settings"><svg><use href="#gear"/></svg>Settings</button>
+        </div>
+      </section>
+      <section id="guide" hidden>
+        <p>You are the storm. Steer into buildings to tear off their roofs. Stay close to bring down the walls and gain essence. Reclaim the entire valley.</p>
+        <dl>
+          <div><dt>Move</dt><dd class="desktop">WASD / Arrows</dd><dd class="mobile">Drag the stick</dd></div>
+          <div><dt>Surge</dt><dd class="desktop">Hold Shift</dd><dd class="mobile">Hold Surge</dd></div>
+          <div><dt>Rupture</dt><dd class="desktop">Space</dd><dd class="mobile">Tap Rupture</dd></div>
+          <div><dt>Look / Zoom</dt><dd class="desktop">Drag / Scroll</dd><dd class="mobile">Drag / Pinch</dd></div>
+          <div class="desktop"><dt>Center camera / Hide HUD</dt><dd>C / H</dd></div>
+          <div><dt>Pause menu</dt><dd class="desktop">Esc</dd><dd class="mobile">Tap pause</dd></div>
+        </dl>
+        <p>Rupture throws your debris and sends a shockwave through nearby buildings. Dodge the seeding jet’s pale trail to keep your strength.</p>
+        <button class="action primary" data-back>Got it</button>
+      </section>
+      <section id="settings" hidden>
+        <label>Volume <output id="percent" for="volume-range"></output><input id="volume-range" type="range" min="0" max="100" step="1"/></label>
+        <label>Graphics
+          <select id="quality">
+            <option value="auto">Adaptive</option>
+            <option value="high">Cinematic</option>
+            <option value="low">Performance</option>
+          </select>
+        </label>
+        <label>Reduce flashes and camera shake<input type="checkbox" id="reduced"/></label>
+        <button class="action primary" data-back>Done</button>
+      </section>
+      <div id="panel-note" role="status"></div>
+    </dialog>
+    <div id="notice" role="status"></div>
   </body>
 </html>
