@@ -6,7 +6,7 @@ import { World } from './World.js';
 import { Controls } from './Controls.js';
 import { Vortex } from './Vortex.js';
 import { Lightning } from './Lightning.js';
-import { Simulation } from './Simulation.js';
+import { Simulation, shockRadius, shockSpeed } from './Simulation.js';
 import { Debris } from './Debris.js';
 import { Jets } from './Jets.js';
 import { Conclave } from './Conclave.js';
@@ -147,6 +147,7 @@ export class Game {
     } else if (pose.burst>remote.burst) {
       this.debris.eject(remote);
       remote.burst=pose.burst;
+      remote.wave={x:pose.x,z:pose.z,r:0};
     }
     remote.goal=pose;
   }
@@ -190,6 +191,11 @@ export class Game {
     if (this.age>=1.1 || this.settings.reduced) this.world.scars.trail(player);
     for (const remote of this.peers.values()) {
       for (const k of ['x','z','power']) remote[k]=damp(remote[k],remote.goal[k],14,dt);
+      // Only animate a peer's wave. Their damage arrives on the room channel.
+      if (remote.wave) {
+        remote.wave.r+=dt*shockSpeed;
+        if (remote.wave.r>=shockRadius) remote.wave=null;
+      }
       this.world.scars.trail(remote);
     }
     if (this.room && this.time-this.sent>=.09) {
@@ -223,7 +229,7 @@ export class Game {
       if (pose) {
         const view=this.storms[i] ??= new Vortex(this.scene,f,i);
         view.group.visible=true;
-        view.update(pose,this.time,local ? rise : 1,this.height);
+        view.update(pose,this.time,local ? rise : 1,this.height,local ? wave : pose.wave);
       } else if (this.storms[i]) {
         this.storms[i].group.visible=false;
       }

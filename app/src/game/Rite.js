@@ -72,24 +72,41 @@ function glyph() {
       ring(426,1+rand()*2,k*.032,.008);
     }
   }
-  for (let i=0;i<3;i++) {
-    ctx.rotate(TAU/3);
+  // Repeat the same aperture inside each of its three corners. The same
+  // engraving appears in the cloud deck, on the road and in a Rupture.
+  function aperture(r,depth) {
+    if (depth) {
+      for (let i=0;i<3;i++) {
+        ctx.save();
+        ctx.rotate(TAU*i/3);
+        ctx.translate(0,-r/2);
+        aperture(r/2,depth-1);
+        ctx.restore();
+      }
+      return;
+    }
     ctx.beginPath();
-    ctx.moveTo(-272,157);
-    ctx.lineTo(272,157);
-    ctx.lineTo(0,-314);
+    ctx.moveTo(-r*.866,r/2);
+    ctx.lineTo(r*.866,r/2);
+    ctx.lineTo(0,-r);
     ctx.closePath();
     ctx.stroke();
-    ctx.rotate(.19);
   }
+  aperture(314,0);
+  ctx.rotate(.19);
+  aperture(314,0);
+  ctx.rotate(.19);
+  ctx.lineWidth=1.45;
+  ctx.shadowBlur=3;
+  aperture(314,3);
   const map=new THREE.CanvasTexture(canvas);
   map.anisotropy=4;
   return map;
 }
 
-function seal(uniforms, map, size, sky) {
+function seal(uniforms, size, sky) {
   const mesh=new THREE.Mesh(new THREE.PlaneGeometry(size,size),new THREE.ShaderMaterial({
-    uniforms:{ ...uniforms, sigil:{value:map}, celestial:{value:sky} },
+    uniforms:{ ...uniforms, celestial:{value:sky} },
     transparent:true, depthWrite:false, side:THREE.DoubleSide, forceSinglePass:true,
     blending:THREE.AdditiveBlending,
     vertexShader: /* glsl */ `
@@ -144,10 +161,10 @@ export class Rite {
       shadow.position.set(x-.51,.027,z+1.92);
       this.procession.add(person,shadow);
     }
-    const mark=glyph();
-    this.circle=seal(uniforms,mark,28,false);
+    uniforms.sigil={value:glyph()};
+    this.circle=seal(uniforms,28,false);
     this.circle.position.y=.055;
-    this.crown=seal(uniforms,mark,63,true);
+    this.crown=seal(uniforms,63,true);
     this.crown.position.y=44;
     this.crown.renderOrder=3;
     scene.add(this.procession,this.circle,this.crown);

@@ -2,6 +2,7 @@ import { boundary } from './Valley.js';
 
 export const cooldown = 6;
 export const shockRadius = 29;
+export const shockSpeed = 38;
 const breakPoint = .32;
 const clampPosition = v => Math.max(-boundary, Math.min(boundary, v));
 
@@ -70,7 +71,7 @@ export class Simulation {
     p.x = clampPosition(p.x+p.vx*dt);
     p.z = clampPosition(p.z+p.vz*dt);
     const wave = this.wave;
-    const next = wave ? Math.min(shockRadius,wave.r+dt*38) : 0;
+    const next = wave ? Math.min(shockRadius,wave.r+dt*shockSpeed) : 0;
     for (const b of this.plots) {
       if (b.stage === 2) continue;
       const range = this.radius + b.w*.4;
