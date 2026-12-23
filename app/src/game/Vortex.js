@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { TAU, lerp, randomStream } from './Render.js';
+import { TAU, lerp, randomStream, smoothstep } from './Render.js';
 import { shockRadius } from './Simulation.js';
 import vortexShader from './vortex.frag?raw';
 
 const colors = [[1, .46, .12], [.34, .88, 1], [1, .36, .39], [.82, .56, 1]];
+const ash = new THREE.Vector3(.29, .46, .56);
 const arms = 5;
 
 // Each ribbon holds a sampled centerline. Expand along the camera-facing
@@ -247,11 +248,12 @@ function pressureFront(uniforms) {
 export class Vortex {
   constructor(scene, frame, slot) {
     this.group = new THREE.Group();
+    this.fire = new THREE.Vector3(...colors[slot]);
     this.uniforms = {
       ...frame, scale: { value: 1 }, rise: { value: 1 },
       tips: { value: Array.from({length:arms},()=>new THREE.Vector3()) },
       progress: { value: 0 },
-      pixelScale: { value: 900 }, ember: { value: new THREE.Vector3(...colors[slot]) },
+      pixelScale: { value: 900 }, ember: { value: this.fire.clone() },
     };
     this.tree = branches(this.uniforms, slot);
     this.front = pressureFront(this.uniforms);
@@ -259,8 +261,10 @@ export class Vortex {
     scene.add(this.group);
   }
 
-  update(player, t, rise, height, wave) {
-    const size = .76 + player.power * .005;
+  update(player, t, height, { rise = 1, wave, suppressed = 0 }) {
+    const cold = smoothstep(suppressed, 0, .94);
+    const size = (.76 + player.power * .005) * (1 - .12*cold);
+    this.uniforms.ember.value.copy(this.fire).lerp(ash,cold);
     this.uniforms.scale.value = size;
     this.uniforms.rise.value = rise;
     this.uniforms.pixelScale.value = height;

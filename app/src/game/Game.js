@@ -210,7 +210,7 @@ export class Game {
   }
 
   draw(dt) {
-    const { player,wave }=this.sim;
+    const { player,wave,suppressed }=this.sim;
     const { reduced }=this.settings;
     const transition=this.playing ? (reduced ? 1 : smoothstep(this.age,0,2.28)) : 0;
     const rise=this.playing && !reduced ?
@@ -229,7 +229,7 @@ export class Game {
       if (pose) {
         const view=this.storms[i] ??= new Vortex(this.scene,f,i);
         view.group.visible=true;
-        view.update(pose,this.time,local ? rise : 1,this.height,local ? wave : pose.wave);
+        view.update(pose,this.time,this.height,local ? {rise,wave,suppressed} : {wave:pose.wave});
       } else if (this.storms[i]) {
         this.storms[i].group.visible=false;
       }
