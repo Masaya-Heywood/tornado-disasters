@@ -25,7 +25,16 @@ function home(b, roof, plot, rand) {
   const { w,h,d,type } = plot;
   const barn = type === 'barn', chapel = type === 'chapel';
   const paint = barn ? 0xab3930 : (chapel || type === 'farmhouse' ? trim : siding[plot.id%siding.length]);
-  b.box(0,h/2,0,w,h,d,paint);
+  // Leave a hollow attic with broken joists when the roof is torn away.
+  for (const s of [-1,1]) {
+    b.box(s*(w/2-.12),h/2,0,.24,h,d,paint);
+    b.box(0,h/2,s*(d/2-.12),w-.48,h,.24,paint);
+  }
+  b.box(0,h*.57,0,w-.42,.16,d-.42,0x282127);
+  for (let i=1;i<6;i++) {
+    const span = i===3 ? .4 : 1;
+    b.box((1-span)*w*.5,h-.19,d*(i/6-.5),w*span-.18,.28,.17,wood);
+  }
   b.box(0,.18,0,w+.18,.36,d+.18,0x6f6660);
   const e = d/2;
   for (const s of [-1,1]) {
