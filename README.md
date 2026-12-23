@@ -37,3 +37,15 @@ npm run preview # serve the production build locally
 ```
 
 GitHub Pages serves `main` at `/`. The build uses relative asset paths so it also works at `/tornado-disasters/`. `scripts/sync-pages.js` replaces the root `index.html` and `assets/` with the contents of `dist/`, including library and font licenses. Keep those files together with `.nojekyll` when publishing.
+
+### Optional: change the art
+
+The sky, weather noise, tree atlas and title foil are baked into `app/src/art/`. Neither the game nor the normal build needs the tools below. To edit the textures, use a Python environment with Pillow, NumPy and SciPy. The distant sky also uses a C++17 compiler with OpenMP:
+
+```bash
+g++ -std=c++17 -O3 -ffast-math -march=native -fopenmp scripts/art/clouds.cpp -o /tmp/heralds-clouds
+/tmp/heralds-clouds > /tmp/heralds-sky.ppm
+python3 scripts/art/bake.py --sky /tmp/heralds-sky.ppm
+```
+
+Omit `--sky` to regenerate just the other textures. Use `--output <directory>` to compare a bake without replacing the originals. The moving cloud bank and branching funnels are rendered live in `Rite.js`, `Vortex.js` and `vortex.frag`.
