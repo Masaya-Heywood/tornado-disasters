@@ -315,6 +315,10 @@ kbd { font: 600 12px Manrope,sans-serif; border: 1px solid #e3c69691; color: #ff
   #hud .invite { top: calc(var(--top) + 54px); padding: 7px 11px; font-size: 12px; }
   #warning { top: calc(var(--top) + 102px); font-size: 12px; }
 }
+@media (orientation: portrait) and (max-width: 460px) {
+  #warning { left: calc(50% + 45px); max-width: calc(100% - 126px); padding: 8px 11px; }
+  #hud .invite:not([hidden]) ~ #map { top: calc(var(--top) + 96px); }
+}
 @media (orientation: landscape) and (max-height: 540px) {
   :root { --margin: 14px; }
   .menu { top: 49%; }

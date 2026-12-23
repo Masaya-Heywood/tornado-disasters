@@ -72,14 +72,23 @@ export class Controls {
       move(e);
     });
     stick.addEventListener('pointermove',move);
-    stick.addEventListener('lostpointercapture',()=>this.resetStick());
+    stick.addEventListener('lostpointercapture',e=>{
+      if (this.stickId===e.pointerId) this.resetStick();
+    });
     const surge=document.getElementById('surge');
     surge.addEventListener('pointerdown',e=>{
       surge.setPointerCapture(e.pointerId);
       this.surge=true;
     });
     surge.addEventListener('lostpointercapture',()=>this.surge=false);
-    document.getElementById('burst').addEventListener('click',actions.burst);
+    // The second thumb doesn't generate a click while the first is steering.
+    const burst=document.getElementById('burst');
+    burst.addEventListener('pointerdown',e=>{
+      if (e.button===0 && !burst.disabled) actions.burst();
+    });
+    burst.addEventListener('click',e=>{
+      if (!e.detail) actions.burst(); // keyboard and assistive activation
+    });
   }
 
   center() {
