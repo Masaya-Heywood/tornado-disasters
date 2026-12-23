@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <title>Tornado Disasters</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="ui">
+      <div id="hud">
+        <div class="brand">TORNADO DISASTERS</div>
+        <div id="power-wrap">
+          <div class="label">POWER</div>
+          <div id="power-bar"><div id="power-fill"></div></div>
+          <div id="power-text">100%</div>
+        </div>
+        <div id="stats">
+          <span id="size-label">EF0</span>
+          <span id="score-label">Debris 0</span>
+        </div>
+      </div>
+
+      <div id="hint" class="panel">
+        <p><strong>You are the tornado.</strong> Collect glowing <em>Updraft Cells</em> (warm moist air) to stay alive. Destruction costs power — cloud-seeder jets will try to starve you.</p>
+        <p class="controls-hint desktop-only">WASD / arrows to steer · Shift for a boost</p>
+        <p class="controls-hint mobile-only">Drag the stick to steer</p>
+      </div>
+
+      <div id="gameover" class="panel hidden">
+        <h1>Funnel Collapsed</h1>
+        <p id="final-score">You swept up 0 debris.</p>
+        <button id="restart-btn" type="button">Reform Tornado</button>
+      </div>
+    </div>
+
+    <div id="joystick" aria-hidden="true">
+      <div id="joystick-base">
+        <div id="joystick-knob"></div>
+      </div>
+    </div>
+
+    <canvas id="game"></canvas>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
