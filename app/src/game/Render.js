@@ -13,7 +13,6 @@ export async function loadSky() {
   const loader = new THREE.TextureLoader();
   const [sky, noise, trees] = await Promise.all([skyURL, noiseURL, forestURL].map(url => loader.loadAsync(url)));
   sky.wrapS = noise.wrapS = noise.wrapT = THREE.RepeatWrapping;
-  noise.anisotropy = 4;
   return {
     sky: { value: sky },
     trees: { value: trees },
@@ -30,14 +29,16 @@ export const atmosphere = /* glsl */ `
   uniform vec3 eye, wave;
   uniform sampler2D weather;
   const vec3 sun = vec3(.239, .085, -.967);
+  vec3 air(vec3 dir) {
+    float dawn = pow(max(dot(dir, sun), 0.), 6.);
+    return mix(vec3(.34,.41,.46), vec3(1.,.64,.36), dawn) + flash*.32;
+  }
   vec3 haze(vec3 color, vec3 p) {
     vec3 v = p - cameraPosition;
     float dist = length(v);
-    float dawn = pow(max(dot(normalize(v), sun), 0.), 6.);
-    vec3 fog = mix(vec3(.34,.41,.46), vec3(1.,.64,.36), dawn);
     float depth = max(0., dist - 12.) * .004;
     float amount = 1. - exp(-depth * (.64 + depth) * exp(-max(p.y,0.) * .02));
-    return mix(color, fog + flash * .32, amount);
+    return mix(color, air(normalize(v)), amount);
   }
   float ripple(vec2 p) {
     float r = length(p - wave.xy);

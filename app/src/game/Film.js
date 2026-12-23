@@ -52,7 +52,11 @@ export class Film {
 
   resize(width,height,quality) {
     this.enabled = quality!=='low';
-    this.target.samples=quality==='high' ? 4 : 0;
+    const samples=quality==='high' ? 4 : 0;
+    if (this.target.samples!==samples) {
+      this.target.dispose();
+      this.target.samples=samples;
+    }
     this.target.setSize(this.enabled ? width : 1,this.enabled ? height : 1);
   }
 

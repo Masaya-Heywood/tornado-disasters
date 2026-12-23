@@ -22,7 +22,7 @@ export class Camera {
   update(dt,controls,player,transition,reduce) {
     const cam=this.view;
     const aspect=innerWidth/innerHeight;
-    const portrait=aspect<1;
+    const portrait=aspect<=1;
     const r=transition;
     this.yaw=damp(this.yaw,controls.yaw,12,dt);
     this.pitch=damp(this.pitch,controls.pitch,12,dt);
@@ -31,10 +31,11 @@ export class Camera {
     const focus=this.focus;
     focus.x=damp(focus.x,player.x,6,dt);
     focus.z=damp(focus.z,player.z,6,dt);
-    const dist=this.distance * (portrait ? 1.22 : 1);
+    const dist=this.distance * (portrait ? 1.32 : 1);
     const zoom=smoothstep(dist,55,115);
-    const horizontal=Math.cos(this.pitch)*dist;
-    const height=Math.max(11.8,dist*Math.sin(this.pitch));
+    const pitch=this.pitch+(portrait ? .12 : 0);
+    const horizontal=Math.cos(pitch)*dist;
+    const height=Math.max(12.8,dist*Math.sin(pitch));
     cam.position.set(
       (focus.x+Math.sin(this.yaw)*horizontal)*r,
       lerp(2.8,height,r),
@@ -45,7 +46,7 @@ export class Camera {
       cam.position.y += (Math.random()-.5)*this.shake;
     }
     this.shake=Math.max(0,this.shake-dt*1.85);
-    const tilt = Math.atan2(height,horizontal) - .235 - zoom*.095;
+    const tilt = Math.atan2(height,horizontal) - (portrait ? .18 : .235) - zoom*.095;
     cam.rotation.set(-tilt*r,this.yaw*r,0,'YXZ');
     cam.fov=lerp(portrait ? 71 : 51, portrait ? 70 : 58+speed*.09,r);
     // An off-axis lens leaves space for type without skewing the architecture.

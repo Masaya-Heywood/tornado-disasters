@@ -11,6 +11,8 @@ import { Debris } from './Debris.js';
 import { Jets } from './Jets.js';
 import { Conclave } from './Conclave.js';
 
+const pixelBudgets=[1750000,1100000,690000,410000,265000];
+
 export class Game {
   constructor(canvas, uniforms, ui) {
     this.ui=ui;
@@ -39,11 +41,12 @@ export class Game {
     this.time=0;
     this.sent=0;
     this.slowFrames=0;
+    this.tier=0;
     this.reset();
     this.resize();
     window.addEventListener('resize',()=>this.resize());
     document.addEventListener('visibilitychange',()=>{
-      this.sound.setPaused(document.hidden);
+      this.sound.setPaused(document.hidden || (this.playing && !this.room && !!ui.panel));
       if (document.hidden && this.playing && !this.room && !this.ui.panel) this.ui.back();
       this.controls.release();
       this.last=performance.now();
@@ -52,13 +55,29 @@ export class Game {
 
   resize() {
     const preset=this.settings.quality;
-    const quality=preset==='auto' ? (this.slowFrames>=10 ? 'medium' : 'high') : preset;
-    const pixels=preset==='high' ? 3200000 : {high:1750000, medium:920000, low:540000}[quality];
+    const tier=this.playing ? this.tier : Math.min(1,this.tier);
+    const quality=preset==='auto' ? (tier ? 'medium' : 'high') : preset;
+    const pixels=preset==='auto' ? pixelBudgets[tier] : preset==='high' ? 3200000 : 360000;
     const scale=Math.min(devicePixelRatio,1.75,Math.sqrt(pixels/(innerWidth*innerHeight)));
     const w=Math.floor(innerWidth*scale), h=Math.floor(innerHeight*scale);
     this.renderer.setSize(w,h,false);
     this.film.resize(w,h,quality);
     this.height=h;
+    this.needsFrame=true;
+  }
+
+  adapt(elapsed) {
+    // Ignore isolated stalls. Drop detail only after sustained missed frames.
+    if (this.settings.quality!=='auto') return;
+    const limit=this.playing ? pixelBudgets.length-1 : 1;
+    if (this.tier>=limit) return;
+    if (elapsed > (this.playing ? .041 : .055)) this.slowFrames++;
+    else this.slowFrames=Math.max(0,this.slowFrames-1);
+    if (this.slowFrames>=6) {
+      this.slowFrames=0;
+      this.tier=Math.min(limit,this.tier+(elapsed>.1 ? 2 : 1));
+      this.resize();
+    }
   }
 
   reset() {
@@ -101,6 +120,7 @@ export class Game {
       this.sim.spawn(room.slot);
     }
     this.playing=true;
+    this.resize();
     this.ui.enter();
   }
 
@@ -109,6 +129,7 @@ export class Game {
     this.room=null;
     this.playing=false;
     this.reset();
+    this.resize();
     this.ui.title();
   }
 
@@ -215,14 +236,17 @@ export class Game {
       if (document.hidden || elapsed<=0) return;
       if (!this.playing && elapsed<1/40) return;
       this.last=now;
-      if (this.playing && !this.room && this.ui.panel) return;
-      if (elapsed>.047 && this.settings.quality==='auto' && this.slowFrames<10) {
-        if (++this.slowFrames===10) this.resize();
+      if (this.ui.panel && !(this.playing && this.room)) {
+        if (this.needsFrame) this.draw(0);
+        this.needsFrame=false;
+        return;
       }
+      this.adapt(elapsed);
       const dt=Math.min(elapsed,.2);
       this.time+=dt;
       if (this.playing) this.update(dt);
       this.draw(dt);
+      this.needsFrame=false;
     });
   }
 }

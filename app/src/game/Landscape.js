@@ -37,7 +37,7 @@ function firmament(uniforms) {
         color += (.042*warp.b + .032*warp.g) * above;
 
         // Height-corrected ridgelines behind the playable field.
-        for(int i=0; i<3; i++) {
+        if(h<.14) for(int i=0; i<3; i++) {
           float layer = float(i);
           float v = h + (cameraPosition.y-2.) / (840. - layer*174.);
           vec2 s = vec2(u*6.,layer*.37);
@@ -48,11 +48,14 @@ function firmament(uniforms) {
         }
         float glow = max(0., d.y + .12) * (.45 + warp.b*.6);
         color = pow(max(color,vec3(.001)),vec3(1.12,1.1,1.04));
-        gl_FragColor = vec4(color + vec3(.66,.81,1.) * glow * flash,1.);
+        color += vec3(.66,.81,1.) * glow * flash;
+        color = mix(air(d),color,smoothstep(-cameraPosition.y/930.,.009,h));
+        gl_FragColor = vec4(color,1.);
       }
     `,
   }));
-  sky.renderOrder = -10;
+  // Render last among opaque objects so covered sky pixels fail the depth test.
+  sky.renderOrder = 10;
   sky.frustumCulled = false;
   return sky;
 }

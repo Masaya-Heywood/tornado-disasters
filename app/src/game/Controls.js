@@ -13,7 +13,11 @@ export class Controls {
     this.center();
     window.addEventListener('keydown',e=>{
       if (e.ctrlKey || e.altKey || e.metaKey) return;
-      if (e.code==='Escape' && !e.repeat) return actions.back();
+      if (e.code==='Escape') {
+        e.preventDefault();
+        if (!e.repeat) actions.back();
+        return;
+      }
       if (!this.enabled || !keys.has(e.code)) return;
       e.preventDefault();
       if (e.repeat) return;
